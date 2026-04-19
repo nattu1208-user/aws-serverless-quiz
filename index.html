@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<!--
+  AWS サーバーレス クイズ
+  目的: AWSサーバーレスサービスの組み合わせを見て、ユースケースを4択で選ぶ逆引き形式のクイズアプリ。
+       暗記ではなく「なぜこの組み合わせがこのユースケースを実現するのか」の深い理解を促す。
+       サーバーレス特化版。レベル別出題・復習機能・解説パネル付き。
+  作成者: Sekimoto Naoto
+  作成日: 2026-04-19
+-->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>AWS サーバーレス クイズ</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#FF9900">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SLSクイズ">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script src="questions.js" onerror="console.warn('questions.js not found, using fallback')"></script>
+<style>
+/* ==============================
+   CSS変数・リセット
+============================== */
+:root {
+  --primary:        #FF9900;
+  --aws-dark:       #1a2332;
+  --aws-navy:       #232f3e;
+  --correct:        #059669;
+  --wrong:          #dc2626;
+  --bg:             #f1f5f9;
+  --card:           #ffffff;
+  --text:           #0f172a;
+  --muted:          #64748b;
+  --border:         #e2e8f0;
+  --section-roles:  #f0f9ff;
+  --section-flow:   #f0fdf4;
+  --section-why:    #fffbeb;
+  --section-tip:    #fdf4ff;
+}
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+html, body {
+  height: 100%;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+/* ==============================
+   スタート画面
+============================== */
+#screen-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 36px 20px 40px;
+  gap: 18px;
+}
+.start-logo {
+  font-size: 3rem;
+  line-height: 1;
+}
+.start-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--aws-navy);
+  text-align: center;
+  line-height: 1.3;
+}
+.start-title .hl {
+  color: var(--primary);
+}
+.start-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.75;
+}
+/* 統計カード */
+.start-stats {
+  background: var(--aws-dark);
+  color: white;
+  border-radius: 18px;
+  padding: 18px 24px;
+  width: 100%;
+  max-width: 320px;
+  text-align: center;
+}
+.stat-main-num {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1;
+}
+.stat-main-label {
+  font-size: 0.72rem;
+  opacity: 0.72;
+  margin-top: 4px;
+  margin-bottom: 14px;
+}
+.stat-row {
+  display: flex;
+  justify-content: space-around;
+  border-top: 1px solid rgba(255,255,255,0.12);
+  padding-top: 12px;
+}
+.stat-item .n {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+.stat-item .l {
+  font-size: 0.63rem;
+  opacity: 0.7;
+  margin-top: 2px;
+}
+
+/* レベル選択 */
+.level-filter {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  max-width: 320px;
+}
+.level-filter-btn {
+  flex: 1;
+  min-width: 64px;
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  background: var(--card);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--muted);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.level-filter-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.level-filter-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}
+
+/* スタートボタン */
+.btn-start {
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  padding: 15px 0;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: 100%;
+  max-width: 320px;
+  box-shadow: 0 4px 16px rgba(255,153,0,0.35);
+  transition: opacity 0.15s;
+}
+.btn-start:active { opacity: 0.85; }
+
+/* ==============================
+   クイズ画面
+============================== */
+#screen-quiz {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+}
+.quiz-header {
+  background: var(--aws-dark);
+  padding: 10px 16px 10px;
+  color: white;
+  flex-shrink: 0;
+}
+.quiz-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.quiz-header-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  opacity: 0.9;
+}
+.quiz-header-title .hl {
+  color: var(--primary);
+}
+.quiz-header-num {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+.progress-dots {
+  display: flex;
+  gap: 5px;
+}
+.dot {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255,255,255,0.18);
+  transition: background 0.3s;
+  flex: 1;
+}
+.dot.done-ok  { background: #6ee7b7; }
+.dot.done-ng  { background: #fca5a5; }
+.dot.current  { background: var(--primary); }
+
+/* クイズ本体エリア */
+.quiz-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+/* 問題カード（ダーク背景） */
+.question-card {
+  background: var(--aws-dark);
+  border-radius: 18px;
+  padding: 20px 18px 18px;
+  color: white;
+  box-shadow: 0 2px 14px rgba(0,0,0,0.2);
+}
+.question-card-label {
+  font-size: 0.60rem;
+  font-weight: 700;
+  color: var(--primary);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+/* サービスバッジ行 */
+.services-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 16px;
+  justify-content: center;
+}
+.service-badge {
+  background: var(--primary);
+  color: white;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 5px 14px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.service-plus {
+  color: rgba(255,255,255,0.45);
+  font-size: 1rem;
+  font-weight: 300;
+}
+
+/* レベル・カテゴリバッジ */
+.question-meta {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.level-badge {
+  font-size: 0.60rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 10px;
+}
+.level-beginner     { background: #d1fae5; color: #065f46; }
+.level-intermediate { background: #fef3c7; color: #92400e; }
+.level-advanced     { background: #fee2e2; color: #991b1b; }
+.category-badge {
+  font-size: 0.60rem;
+  background: rgba(255,153,0,0.2);
+  color: var(--primary);
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+/* ==============================
+   選択肢
+============================== */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.choice-btn {
+  background: var(--card);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  transition: border-color 0.15s, background 0.15s;
+}
+.choice-btn:not(.disabled):hover {
+  border-color: var(--primary);
+  background: #fff8f0;
+}
+.choice-btn.disabled { cursor: default; }
+.choice-btn.correct {
+  border-color: var(--correct);
+  background: #f0fdf4;
+}
+.choice-btn.wrong {
+  border-color: var(--wrong);
+  background: #fff1f2;
+}
+.choice-num {
+  min-width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.choice-btn.correct .choice-num {
+  background: var(--correct);
+  color: white;
+}
+.choice-btn.wrong .choice-num {
+  background: var(--wrong);
+  color: white;
+}
+.choice-text {
+  color: var(--text);
+}
+
+/* ==============================
+   解説パネル
+============================== */
+.explanation-panel {
+  display: none;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 14px rgba(0,0,0,0.1);
+}
+.explanation-panel.show {
+  display: block;
+}
+.exp-header {
+  padding: 14px 16px 12px;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.exp-header.correct-header {
+  background: #f0fdf4;
+  border-left: 4px solid var(--correct);
+  color: var(--correct);
+}
+.exp-header.wrong-header {
+  background: #fff1f2;
+  border-left: 4px solid var(--wrong);
+  color: var(--wrong);
+}
+
+/* 解説セクション共通 */
+.exp-section {
+  padding: 12px 16px;
+  border-top: 1px solid rgba(0,0,0,0.05);
+}
+.exp-section-title {
+  font-size: 0.63rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+/* 各サービスの役割 */
+.exp-roles { background: var(--section-roles); }
+.role-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.role-item:last-child { margin-bottom: 0; }
+.role-icon {
+  font-size: 0.78rem;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.role-svc-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #0369a1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.role-desc {
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+/* データの流れ */
+.exp-flow { background: var(--section-flow); }
+.flow-text {
+  font-size: 0.85rem;
+  line-height: 1.65;
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* なぜこの組み合わせ */
+.exp-why { background: var(--section-why); }
+.why-text {
+  font-size: 0.85rem;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+/* ポイント */
+.exp-tip { background: var(--section-tip); }
+.tip-text {
+  font-size: 0.85rem;
+  line-height: 1.65;
+  color: #6b21a8;
+  font-weight: 500;
+}
+
+/* 次へボタン */
+.btn-next {
+  display: block;
+  width: 100%;
+  background: var(--aws-navy);
+  color: white;
+  border: none;
+  border-radius: 0;
+  padding: 14px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: opacity 0.15s;
+}
+.btn-next:active { opacity: 0.85; }
+
+/* ==============================
+   結果画面
+============================== */
+#screen-result {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+}
+.result-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 18px 32px;
+  overflow-y: auto;
+  flex: 1;
+}
+.result-emoji {
+  font-size: 3.5rem;
+  margin-bottom: 8px;
+}
+.result-score {
+  font-size: 3rem;
+  font-weight: 800;
+  color: var(--aws-navy);
+  line-height: 1;
+}
+.result-score-denom {
+  font-size: 1.15rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+.result-msg {
+  font-size: 0.92rem;
+  color: var(--muted);
+  margin-top: 8px;
+  margin-bottom: 20px;
+  text-align: center;
+}
+.result-section-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  align-self: flex-start;
+}
+.wrong-card {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  width: 100%;
+  margin-bottom: 10px;
+}
+.wrong-card-label {
+  font-size: 0.66rem;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.wrong-card-services {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+.wrong-card-service {
+  background: var(--primary);
+  color: white;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 10px;
+}
+.wrong-card-plus {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.wrong-card-usecase {
+  font-size: 0.82rem;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* ==============================
+   Confetti
+============================== */
+#celebration-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 999;
+}
+.confetti-piece {
+  position: absolute;
+  animation: confetti-fall linear forwards;
+  border-radius: 2px;
+}
+@keyframes confetti-fall {
+  0%   { transform: translateY(0) rotate(0deg);    opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+</style>
+</head>
+<body>
+<div id="celebration-overlay"></div>
+
+<!-- ==============================
+     スタート画面
+============================== -->
+<div id="screen-start">
+  <div class="start-logo">⚡</div>
+  <div class="start-title"><span class="hl">AWS</span> サーバーレス クイズ</div>
+  <div class="start-sub">サーバーレスの仕組みと組み合わせを深く理解する</div>
+
+  <!-- 統計 -->
+  <div class="start-stats">
+    <div class="stat-main-num" id="stat-total">0</div>
+    <div class="stat-main-label">問チャレンジ済み</div>
+    <div class="stat-row">
+      <div class="stat-item"><div class="n" id="stat-correct">0</div><div class="l">正解</div></div>
+      <div class="stat-item"><div class="n" id="stat-cards">0</div><div class="l">問題数</div></div>
+      <div class="stat-item"><div class="n" id="stat-review">0</div><div class="l">復習待ち</div></div>
+    </div>
+  </div>
+
+  <!-- レベル選択 -->
+  <div class="level-filter" id="level-filter">
+    <button class="level-filter-btn active" data-level="all"          onclick="selectLevel('all')">全レベル</button>
+    <button class="level-filter-btn"        data-level="beginner"     onclick="selectLevel('beginner')">初学</button>
+    <button class="level-filter-btn"        data-level="intermediate" onclick="selectLevel('intermediate')">中級</button>
+    <button class="level-filter-btn"        data-level="advanced"     onclick="selectLevel('advanced')">上級</button>
+  </div>
+
+  <button class="btn-start" onclick="startSet()">スタート →</button>
+</div>
+
+<!-- ==============================
+     クイズ画面
+============================== -->
+<div id="screen-quiz">
+  <div class="quiz-header">
+    <div class="quiz-header-top">
+      <div class="quiz-header-title">⚡ <span class="hl">AWS</span> サーバーレス クイズ</div>
+      <div class="quiz-header-num" id="hd-qnum">1 / 5</div>
+    </div>
+    <div class="progress-dots" id="progress-dots"></div>
+  </div>
+
+  <div class="quiz-body" id="quiz-body">
+    <!-- 問題カード -->
+    <div class="question-card">
+      <div class="question-card-label">この組み合わせで実現できることは？</div>
+      <div class="services-row" id="services-row"></div>
+      <div class="question-meta">
+        <span class="level-badge" id="q-level"></span>
+        <span class="category-badge" id="q-category"></span>
+      </div>
+    </div>
+
+    <!-- 選択肢 -->
+    <div class="choices" id="choices"></div>
+
+    <!-- 解説パネル -->
+    <div class="explanation-panel" id="exp-panel">
+      <div class="exp-header" id="exp-header"></div>
+
+      <!-- 各サービスの役割 -->
+      <div class="exp-section exp-roles">
+        <div class="exp-section-title">各サービスの役割</div>
+        <div id="exp-roles-content"></div>
+      </div>
+
+      <!-- データの流れ -->
+      <div class="exp-section exp-flow">
+        <div class="exp-section-title">データの流れ</div>
+        <div class="flow-text" id="exp-flow-content"></div>
+      </div>
+
+      <!-- なぜこの組み合わせ -->
+      <div class="exp-section exp-why">
+        <div class="exp-section-title">なぜこの組み合わせ？</div>
+        <div class="why-text" id="exp-why-content"></div>
+      </div>
+
+      <!-- ポイント -->
+      <div class="exp-section exp-tip">
+        <div class="exp-section-title">💡 ポイント</div>
+        <div class="tip-text" id="exp-tip-content"></div>
+      </div>
+
+      <button class="btn-next" onclick="nextQuestion()">次へ →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==============================
+     結果画面
+============================== -->
+<div id="screen-result">
+  <div class="result-inner" id="result-inner"></div>
+</div>
+
+<script>
+// ==============================
+// フォールバック問題（questions.js 未読み込み時）
+// ==============================
+const FALLBACK_QUESTIONS = [
+  {
+    id: 'f1',
+    level: 'beginner',
+    category: 'Lambda基礎',
+    services: ['Lambda', 'API Gateway'],
+    usecase: 'HTTPリクエストを受け付けてサーバー管理なしでロジックを実行するAPIを作る',
+    roles: {
+      'Lambda':      'コードを実行。サーバー管理不要でAWSが自動スケール',
+      'API Gateway': 'HTTPの窓口。認証・ルーティング・レート制限を担当'
+    },
+    flow: 'クライアント → API Gateway（受付）→ Lambda（実行）→ レスポンス',
+    why: '2つを組み合わせることでインフラ管理ゼロのスケーラブルAPIが実現できる。API Gatewayがリクエストを捌き、Lambdaがビジネスロジックのみに集中できる。',
+    tip: 'API Gatewayのタイムアウト上限は29秒。長時間処理は非同期化（SQS経由など）が必要。'
+  },
+  {
+    id: 'f2',
+    level: 'beginner',
+    category: 'イベント駆動',
+    services: ['S3', 'Lambda'],
+    usecase: 'ファイルがアップロードされたら自動でサムネイル生成や変換処理を実行する',
+    roles: {
+      'S3':     'ファイルのストレージ。アップロードイベントをトリガーとして発行',
+      'Lambda': 'S3イベントを受け取りサムネイル生成などの処理を自動実行'
+    },
+    flow: 'ファイルアップロード → S3イベント発行 → Lambda起動 → 加工結果をS3に保存',
+    why: 'サーバーを常時稼働させずに「ファイルが来たら処理する」イベント駆動アーキテクチャを実現。コストを処理量に比例させられる。',
+    tip: 'Lambdaのメモリは128MB〜10GBまで設定可能。画像処理など重い処理はメモリを増やすとCPUも比例して強化される。'
+  },
+  {
+    id: 'f3',
+    level: 'intermediate',
+    category: 'メッセージング',
+    services: ['SQS', 'Lambda'],
+    usecase: '大量リクエストをキューで受け止め、Lambdaで順番に非同期処理する',
+    roles: {
+      'SQS':    'メッセージキュー。リクエストを一時的にため込み、処理ペースを制御',
+      'Lambda': 'SQSからメッセージをポーリングして順番に処理。並列度も制御可能'
+    },
+    flow: 'リクエスト → SQSキューに積む → Lambda（イベントソースマッピング）→ 処理完了',
+    why: 'リクエストの急増をSQSで緩衝しLambdaへの負荷を平準化できる。処理失敗時もキューに残るので再試行が容易。',
+    tip: 'SQSには「標準キュー（高スループット・順序保証なし）」と「FIFOキュー（順序保証）」の2種類がある。'
+  },
+  {
+    id: 'f4',
+    level: 'intermediate',
+    category: 'データ永続化',
+    services: ['Lambda', 'DynamoDB'],
+    usecase: 'サーバーレスな処理結果をマネージドNoSQLに保存しミリ秒で読み書きする',
+    roles: {
+      'Lambda':   'ビジネスロジックを実行。DynamoDB SDKでデータを読み書き',
+      'DynamoDB': 'フルマネージドNoSQL。自動スケール・ミリ秒レイテンシ・サーバー管理不要'
+    },
+    flow: 'Lambda起動 → DynamoDB SDK呼び出し → 読み書き完了 → Lambda終了',
+    why: '両方ともサーバーレスなので組み合わせることでインフラ管理ゼロの完全サーバーレスバックエンドになる。スケールも自動で連動。',
+    tip: 'DynamoDBはパーティションキー設計が命。ホットパーティション（特定キーへのアクセス集中）を避けること。'
+  },
+  {
+    id: 'f5',
+    level: 'advanced',
+    category: 'ワークフロー',
+    services: ['Step Functions', 'Lambda'],
+    usecase: '複数のLambdaを順序・条件・並列制御しながら長期ワークフローを実行する',
+    roles: {
+      'Step Functions': 'ワークフローのオーケストレーター。状態遷移・リトライ・エラー処理を視覚的に管理',
+      'Lambda':         '各ステップの処理を担当。単機能に分割することで再利用性が高まる'
+    },
+    flow: 'Step Functions起動 → Lambda A → 条件分岐 → Lambda B or C → 完了 or エラー処理',
+    why: 'Lambdaは29秒タイムアウト制約があるが、Step Functionsがオーケストレーションすることで長期処理（最長1年）が実現できる。状態管理をコードに持たせなくていい。',
+    tip: 'Express Workflow（短時間・高スループット）とStandard Workflow（長期・確実性重視）の2種類がある。用途で選ぶ。'
+  }
+];
+
+// ==============================
+// データ初期化
+// ==============================
+const ALL_QUESTIONS = (
+  typeof QUESTIONS !== 'undefined' &&
+  Array.isArray(QUESTIONS) &&
+  QUESTIONS.length > 0
+) ? QUESTIONS : FALLBACK_QUESTIONS;
+
+const STORAGE_KEY = 'aws_serverless_quiz_v1';
+let appData = JSON.parse(
+  localStorage.getItem(STORAGE_KEY) ||
+  '{"correct":{},"wrong":{},"pendingReview":[],"totalAnswered":0}'
+);
+
+let currentSet    = [];
+let qIndex        = 0;
+let results       = [];
+let selectedLevel = 'all';
+
+// ==============================
+// ユーティリティ
+// ==============================
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function showScreen(name) {
+  ['screen-start', 'screen-quiz', 'screen-result'].forEach(id => {
+    const el = document.getElementById(id);
+    el.style.display = 'none';
+  });
+  const target = document.getElementById('screen-' + name);
+  target.style.display = 'flex';
+  target.style.flexDirection = 'column';
+}
+
+// ==============================
+// スタート画面
+// ==============================
+function updateStartStats() {
+  document.getElementById('stat-total').textContent   = appData.totalAnswered || 0;
+  document.getElementById('stat-correct').textContent =
+    Object.values(appData.correct || {}).reduce((s, v) => s + v, 0);
+  document.getElementById('stat-cards').textContent   = ALL_QUESTIONS.length;
+  document.getElementById('stat-review').textContent  = (appData.pendingReview || []).length;
+}
+
+function selectLevel(level) {
+  selectedLevel = level;
+  document.querySelectorAll('.level-filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.level === level);
+  });
+}
+
+// ==============================
+// セット生成ロジック
+// ==============================
+function startSet() {
+  // 選択レベルでフィルタ
+  const pool = selectedLevel === 'all'
+    ? ALL_QUESTIONS
+    : ALL_QUESTIONS.filter(q => q.level === selectedLevel);
+
+  if (pool.length === 0) {
+    alert('選択したレベルの問題がありません。');
+    return;
+  }
+
+  const reviewIds  = new Set(appData.pendingReview || []);
+  const reviewPool = shuffle(pool.filter(q => reviewIds.has(q.id)));
+  const normalPool = shuffle(pool.filter(q => !reviewIds.has(q.id)));
+
+  // 復習待ちを優先し、5問になるまで通常問題を補充
+  let picked = [...reviewPool];
+  for (const q of normalPool) {
+    if (picked.length >= 5) break;
+    picked.push(q);
+  }
+
+  currentSet = shuffle(picked).slice(0, 5);
+  qIndex     = 0;
+  results    = [];
+
+  showScreen('quiz');
+  showQuestion();
+}
+
+// ==============================
+// 問題表示
+// ==============================
+function buildServicesRow(services) {
+  return services.map((s, i) => {
+    const badge = `<span class="service-badge">${escHtml(s)}</span>`;
+    const plus  = i < services.length - 1
+      ? `<span class="service-plus">+</span>`
+      : '';
+    return badge + plus;
+  }).join('');
+}
+
+function levelLabel(level) {
+  const map = { beginner: '初学', intermediate: '中級', advanced: '上級' };
+  return map[level] || level;
+}
+
+function showQuestion() {
+  if (qIndex >= currentSet.length) {
+    showResult();
+    return;
+  }
+
+  const q = currentSet[qIndex];
+
+  // ヘッダー
+  document.getElementById('hd-qnum').textContent = `問 ${qIndex + 1} / ${currentSet.length}`;
+  updateDots();
+
+  // 問題カード
+  document.getElementById('services-row').innerHTML = buildServicesRow(q.services);
+  const lvEl = document.getElementById('q-level');
+  lvEl.textContent = levelLabel(q.level);
+  lvEl.className   = `level-badge level-${q.level}`;
+  document.getElementById('q-category').textContent = q.category || '';
+
+  // 選択肢生成（正解 + 誤答3択）
+  // できるだけ同レベルの誤答を優先、なければ他レベルから補充
+  const wrongPool = shuffle(
+    ALL_QUESTIONS.filter(x => x.id !== q.id && x.level === q.level)
+  ).concat(
+    shuffle(ALL_QUESTIONS.filter(x => x.id !== q.id && x.level !== q.level))
+  );
+  const distractors = wrongPool.slice(0, 3);
+  const choices     = shuffle([q, ...distractors]);
+  const correctIdx  = choices.indexOf(q);
+
+  document.getElementById('choices').innerHTML = choices.map((ch, i) => `
+    <button class="choice-btn" onclick="answer(${i}, ${correctIdx})" id="choice-${i}">
+      <div class="choice-num">${i + 1}</div>
+      <div class="choice-text">${escHtml(ch.usecase)}</div>
+    </button>
+  `).join('');
+
+  // 解説パネルを非表示
+  document.getElementById('exp-panel').classList.remove('show');
+
+  // スクロールをトップへ
+  document.getElementById('quiz-body').scrollTop = 0;
+}
+
+function updateDots() {
+  document.getElementById('progress-dots').innerHTML = currentSet.map((_, i) => {
+    let cls = 'dot';
+    if      (i < results.length)  cls += results[i] ? ' done-ok' : ' done-ng';
+    else if (i === qIndex)         cls += ' current';
+    return `<div class="${cls}"></div>`;
+  }).join('');
+}
+
+// ==============================
+// 回答処理
+// ==============================
+function answer(sel, cor) {
+  // ボタンを全て無効化
+  document.querySelectorAll('.choice-btn').forEach(b => b.classList.add('disabled'));
+  document.getElementById(`choice-${cor}`).classList.add('correct');
+  if (sel !== cor) {
+    document.getElementById(`choice-${sel}`).classList.add('wrong');
+  }
+
+  const ok = sel === cor;
+  const q  = currentSet[qIndex];
+
+  // データ更新
+  appData.totalAnswered = (appData.totalAnswered || 0) + 1;
+  if (ok) {
+    appData.correct[q.id] = (appData.correct[q.id] || 0) + 1;
+    appData.pendingReview = (appData.pendingReview || []).filter(id => id !== q.id);
+    results.push(true);
+  } else {
+    appData.wrong[q.id] = (appData.wrong[q.id] || 0) + 1;
+    if (!(appData.pendingReview || []).includes(q.id)) {
+      appData.pendingReview = [...(appData.pendingReview || []), q.id];
+    }
+    results.push(false);
+  }
+  saveData();
+  updateDots();
+
+  buildExplanation(q, ok);
+
+  // 解説パネルが見えるようスクロール
+  setTimeout(() => {
+    document.getElementById('exp-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, 150);
+}
+
+// ==============================
+// 解説パネル構築
+// ==============================
+function buildExplanation(q, ok) {
+  const panel  = document.getElementById('exp-panel');
+  const header = document.getElementById('exp-header');
+
+  if (ok) {
+    header.textContent = '✅ 正解！';
+    header.className   = 'exp-header correct-header';
+  } else {
+    header.textContent = '❌ 不正解';
+    header.className   = 'exp-header wrong-header';
+  }
+
+  // 各サービスの役割
+  const rolesEl = document.getElementById('exp-roles-content');
+  if (q.roles && typeof q.roles === 'object') {
+    rolesEl.innerHTML = Object.entries(q.roles).map(([svc, desc]) => `
+      <div class="role-item">
+        <span class="role-icon">🔷</span>
+        <span class="role-svc-name">${escHtml(svc)}</span>
+        <span class="role-desc">${escHtml(desc)}</span>
+      </div>
+    `).join('');
+  } else {
+    rolesEl.innerHTML = (q.services || []).map(s => `
+      <div class="role-item">
+        <span class="role-icon">🔷</span>
+        <span class="role-svc-name">${escHtml(s)}</span>
+      </div>
+    `).join('');
+  }
+
+  // データの流れ
+  document.getElementById('exp-flow-content').textContent = q.flow || '—';
+
+  // なぜこの組み合わせ
+  document.getElementById('exp-why-content').textContent = q.why || q.usecase || '—';
+
+  // ポイント
+  document.getElementById('exp-tip-content').textContent = q.tip || '—';
+
+  panel.classList.add('show');
+}
+
+// ==============================
+// 次の問題へ
+// ==============================
+function nextQuestion() {
+  qIndex++;
+  showQuestion();
+}
+
+// ==============================
+// 結果画面
+// ==============================
+function showResult() {
+  showScreen('result');
+  updateStartStats();
+
+  const n          = results.filter(Boolean).length;
+  const total      = currentSet.length;
+  const wrongItems = currentSet.filter((_, i) => !results[i]);
+
+  if (n >= 4) {
+    setTimeout(() => celebrate(n), 400);
+  }
+
+  const emoji = n === total ? '🏆' : n >= 4 ? '🌟' : n >= 3 ? '🎉' : n >= 2 ? '👍' : '💪';
+  const msg   = n === total
+    ? '完璧！全問正解！サーバーレスマスター！'
+    : n >= 4 ? 'あと1問！惜しい！'
+    : n >= 3 ? 'よくできました！'
+    : n >= 2 ? 'もう一歩！'
+    : '復習して完璧にしよう！';
+
+  const wrongHtml = wrongItems.length > 0
+    ? `<div class="result-section-title" style="margin-top:4px">復習しよう</div>
+       ${wrongItems.map(q => `
+         <div class="wrong-card">
+           <div class="wrong-card-label">この組み合わせで…</div>
+           <div class="wrong-card-services">
+             ${q.services.map((s, i) => `
+               <span class="wrong-card-service">${escHtml(s)}</span>
+               ${i < q.services.length - 1 ? '<span class="wrong-card-plus">+</span>' : ''}
+             `).join('')}
+           </div>
+           <div class="wrong-card-usecase">${escHtml(q.usecase)}</div>
+         </div>
+       `).join('')}`
+    : `<div style="color:var(--correct);font-weight:700;text-align:center;margin-bottom:16px">
+         🎊 全問正解！素晴らしい！
+       </div>`;
+
+  document.getElementById('result-inner').innerHTML = `
+    <div class="result-emoji">${emoji}</div>
+    <div class="result-score">${n} <span class="result-score-denom">/ ${total}</span></div>
+    <div class="result-msg">${escHtml(msg)}</div>
+    ${wrongHtml}
+    <button class="btn-start" onclick="goStart()" style="margin-top:16px">もう一度 →</button>
+  `;
+}
+
+function goStart() {
+  showScreen('start');
+  updateStartStats();
+}
+
+// ==============================
+// 初期化
+// ==============================
+updateStartStats();
+
+// Service Worker 登録
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/aws-serverless-quiz/service-worker.js')
+    .catch(err => console.warn('[SW] 登録失敗:', err));
+}
+
+// ==============================
+// Confetti
+// ==============================
+function celebrate(score) {
+  const overlay = document.getElementById('celebration-overlay');
+  overlay.innerHTML = '';
+  launchConfetti(score === 5 ? 120 : 60);
+}
+
+function launchConfetti(n) {
+  const overlay = document.getElementById('celebration-overlay');
+  const colors  = ['#FF9900', '#232f3e', '#059669', '#3b82f6', '#8b5cf6', '#ec4899', '#06b6d4'];
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('div');
+    el.className  = 'confetti-piece';
+    el.style.cssText = [
+      `left:${Math.random() * 100}%`,
+      `top:-10px`,
+      `background:${colors[Math.floor(Math.random() * colors.length)]}`,
+      `width:${6 + Math.random() * 8}px`,
+      `height:${6 + Math.random() * 8}px`,
+      `border-radius:${Math.random() > 0.5 ? '50%' : '2px'}`,
+      `animation-duration:${2 + Math.random() * 2}s`,
+      `animation-delay:${Math.random() * 1.5}s`
+    ].join(';');
+    overlay.appendChild(el);
+  }
+  setTimeout(() => { overlay.innerHTML = ''; }, 5000);
+}
+</script>
+</body>
+</html>
