@@ -9,13 +9,15 @@
 
 'use strict';
 
-const CACHE_NAME = 'aws-serverless-quiz-v1';
+const CACHE_NAME = 'aws-serverless-quiz-v2';
 
 // キャッシュ対象ファイル一覧
 const CACHE_URLS = [
   '/aws-serverless-quiz/',
   '/aws-serverless-quiz/index.html',
   '/aws-serverless-quiz/questions.js',
+  '/aws-serverless-quiz/v2.html',
+  '/aws-serverless-quiz/questions-v2.js',
   '/aws-serverless-quiz/manifest.json'
 ];
 
